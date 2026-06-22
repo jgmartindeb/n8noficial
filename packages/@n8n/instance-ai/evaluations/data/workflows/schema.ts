@@ -20,10 +20,12 @@ const ExecutionScenarioSchema = z.object({
 	requires: z.string().optional(),
 });
 
-export const WorkflowTestCaseSchema = z.object({
+const workflowTestCaseObjectSchema = z.object({
 	/** Optional human-readable note on what this case is testing (esp. for behaviour cases). */
 	description: z.string().optional(),
-	conversation: z.array(ConversationTurnSchema).min(1),
+	// Optional only because `seedThread` derives the live turn from the trace;
+	// a refine() below requires it for every other case.
+	conversation: z.array(ConversationTurnSchema).min(1).optional(),
 	complexity: z.enum(['simple', 'medium', 'complex']),
 	tags: z.array(z.string()),
 	triggerType: z.enum(['manual', 'webhook', 'schedule', 'form']).optional(),
@@ -52,6 +54,32 @@ export const WorkflowTestCaseSchema = z.object({
 		)
 		.optional(),
 	/**
+	 * Path to a hand-authored synthetic seed file (relative to the case file).
+	 * The seed — native message history + referenced workflows — is restored
+	 * into the build thread before `conversation[0]` is sent live. The loader
+	 * resolves the path and validates the file. Real conversations use
+	 * `seedThread`; this is for synthetic fixtures only.
+	 */
+	seedFile: z.string().min(1).optional(),
+	/**
+	 * Authored prose turns seeded as plain-text thread history before
+	 * `conversation[0]` is sent live. Use a seed file instead when the case
+	 * needs real tool-call history or restored workflows.
+	 */
+	priorConversation: z.array(ConversationTurnSchema).min(1).optional(),
+	/**
+	 * Reproduce a real conversation from its LangSmith trace, fetched at run
+	 * time: everything up to the last user message is restored as the seed,
+	 * the last message is sent live. The case commits only the thread id — no
+	 * conversation content in the repo. The workspace is auto-discovered (no
+	 * env vars); `project` overrides the source project name (default:
+	 * instance-ai). Supplies its own live turn, so `conversation` is optional —
+	 * when present it continues after the live turn.
+	 */
+	seedThread: z
+		.object({ threadId: z.string().min(1), project: z.string().min(1).optional() })
+		.optional(),
+	/**
 	 * Logical groupings this case belongs to (e.g. `['pr', 'full']`). Used by
 	 * the eval CLI's `--tier` flag and propagated to LangSmith as example
 	 * splits, so subsets can be evaluated and compared independently. Defaults
@@ -59,5 +87,16 @@ export const WorkflowTestCaseSchema = z.object({
 	 */
 	datasets: z.array(z.string()).min(1).default(['full']),
 });
+
+// At most one seeding mode, and a source for the live turn.
+export const WorkflowTestCaseSchema = workflowTestCaseObjectSchema
+	.refine((c) => [c.seedFile, c.priorConversation, c.seedThread].filter(Boolean).length <= 1, {
+		message:
+			'seedFile, priorConversation and seedThread are mutually exclusive — pick one seeding mode',
+	})
+	.refine((c) => c.seedThread !== undefined || c.conversation !== undefined, {
+		message:
+			'a case needs a conversation, or a seedThread (which supplies the live turn from the trace)',
+	});
 
 export type WorkflowTestCaseInput = z.infer<typeof WorkflowTestCaseSchema>;
