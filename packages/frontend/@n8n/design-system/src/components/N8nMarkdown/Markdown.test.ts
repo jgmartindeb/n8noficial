@@ -130,6 +130,50 @@ describe('components', () => {
 			);
 		});
 
+		// ADO-5423: a single blank line in sticky markdown must keep collapsing
+		// to one block. When `\n\n` produces two separate <p> tags, the user-agent
+		// default margins stack on top of the theme spacing and notes gain the
+		// extra top padding / margin (and shifted UL) reported in the bug.
+		it('renders a single blank line as one block in sticky markdown (ADO-5423)', () => {
+			const wrapper = render(N8nMarkdown, {
+				global: {
+					directives: {
+						n8nHtml,
+					},
+				},
+				props: {
+					content: 'Line 1\n\nLine 2',
+					withMultiBreaks: true,
+					theme: 'sticky',
+				},
+			});
+
+			const paragraphs = wrapper.container.querySelectorAll('p');
+			expect(paragraphs).toHaveLength(1);
+		});
+
+		// Pinning #27231: a blank line BETWEEN a list and following text must stay
+		// a real paragraph break, otherwise the &nbsp; substitution turns the
+		// trailing text into a list-item continuation under the last bullet.
+		it('keeps text after a list as a separate block (sticky markdown)', () => {
+			const wrapper = render(N8nMarkdown, {
+				global: {
+					directives: {
+						n8nHtml,
+					},
+				},
+				props: {
+					content: '- item1\n- item2\n\nfollowing text',
+					withMultiBreaks: true,
+					theme: 'sticky',
+				},
+			});
+
+			expect(wrapper.container.querySelectorAll('ul li')).toHaveLength(2);
+			const list = wrapper.container.querySelector('ul');
+			expect(list?.textContent).not.toContain('following text');
+		});
+
 		it('should not render YouTube embed player with extra parameters', () => {
 			const wrapper = render(N8nMarkdown, {
 				global: {
