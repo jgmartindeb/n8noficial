@@ -351,6 +351,20 @@ export interface SerializerContext extends PluginContext {
 
 	/** Whether to use Dagre-based layout for node positioning */
 	readonly tidyUp?: boolean;
+
+	/**
+	 * Node groups carried by member node *ID* — already resolved to the IDs the emitted
+	 * nodes carry. The serializer derives a deterministic group ID and emits the ID-based
+	 * `nodeGroups` of the output JSON.
+	 */
+	readonly nodeGroups?: ReadonlyArray<{ name: string; memberIds: string[] }>;
+
+	/**
+	 * Existing group IDs keyed by group name. When a group name matches, the serializer
+	 * reuses that ID instead of deriving a deterministic one (preserves UI-assigned IDs
+	 * across edits). Groups without a match fall back to the deterministic ID.
+	 */
+	readonly existingGroupIdsByName?: ReadonlyMap<string, string>;
 }
 
 /**
