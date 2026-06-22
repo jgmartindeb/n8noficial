@@ -11,6 +11,8 @@ import {
 	AGENT_KNOWLEDGE_SANDBOX_NAME_PREFIX,
 	AgentKnowledgeSandboxService,
 } from '../agent-knowledge-sandbox.service';
+import type { AgentFileRepository } from '../repositories/agent-file.repository';
+import type { AgentRepository } from '../repositories/agent.repository';
 
 interface MockFilesystem {
 	uploadFiles: jest.Mock;
@@ -95,7 +97,8 @@ function buildExpectedSandboxName(): string {
 				instanceId,
 				projectId,
 				agentId,
-				userId,
+				ownerUserId: userId,
+				sandboxScopeId: userId,
 				volumeId,
 			}),
 		)
@@ -132,6 +135,8 @@ function makeService(
 		logger,
 		aiService,
 		instanceSettings,
+		mock<AgentFileRepository>(),
+		mock<AgentRepository>(),
 	);
 }
 
@@ -207,6 +212,7 @@ describe('AgentKnowledgeSandboxService', () => {
 			'n8n-project-id': projectId,
 			'n8n-agent-id': agentId,
 			'n8n-user-id': userId,
+			'n8n-agents-sandbox-scope-id': userId,
 		});
 		expect(params.volumes).toEqual([expectedVolumeMount]);
 		expect(params.ephemeral).toBe(false);
